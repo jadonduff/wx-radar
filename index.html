@@ -62,90 +62,110 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin="">
   </script>
-  <script>
-    // Initialize map
-    const map = L.map('map', {
-      center: [20, 0], // start over the Atlantic to show the world
-      zoom: 2,
-      worldCopyJump: true,
-      zoomControl: true
-    });
+<script>
+  // Initialize map
+  const map = L.map('map', {
+    center: [20, 0],
+    zoom: 2,
+    worldCopyJump: true,
+    zoomControl: true
+  });
 
-    // Light and Dark basemaps
-    const light = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    }).addTo(map);
+  const light = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
 
-    const dark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      subdomains: 'abcd',
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
-    });
+  const dark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    subdomains: 'abcd',
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
+  });
 
-    // Layer control for light/dark toggle
-    L.control.layers({"Light": light, "Dark": dark}).addTo(map);
+  const baseLayers = {"Light": light, "Dark": dark};
+  L.control.layers(baseLayers).addTo(map);
+  L.control.scale().addTo(map);
 
-    // Optional: add a scale control
-    L.control.scale().addTo(map);
+  // Load radar
+  let radarLayer;
+  async function loadRadar() {
+    const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+    const data = await res.json();
+    const path = data.radar.nowcast[0].path;
+    const url = `https://tilecache.rainviewer.com${path}/256/{z}/{x}/{y}/2/1_1.png`;
 
-    // Geolocate button behavior
-    const locateBtn = document.getElementById('locateBtn');
-    locateBtn.addEventListener('click', () => {
-      if (!navigator.geolocation) {
-        alert('Geolocation is not supported by your browser.');
-        return;
-      }
+    if (radarLayer) {
+      radarLayer.setUrl(url); // update existing
+    } else {
+      radarLayer = L.tileLayer(url, { opacity: 0.6, attribution: 'RainViewer' });
+      radarLayer.addTo(map);
+    }
+  }
+  loadRadar();
 
-      locateBtn.disabled = true;
-      locateBtn.textContent = 'Locating…';
+  // Ensure radar stays on top when base layer changes
+  map.on('baselayerchange', () => {
+    if (radarLayer) radarLayer.bringToFront();
+  });
 
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const { latitude, longitude, accuracy } = pos.coords;
-          const here = [latitude, longitude];
+  // Geolocate button
+  const locateBtn = document.getElementById('locateBtn');
+  locateBtn.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      alert('Geolocation is not supported by your browser.');
+      return;
+    }
 
-          // Add/Move a circle to indicate accuracy with animation
-          if (window._hereCircle) {
-            window._hereCircle.setLatLng(here).setRadius(accuracy);
-          } else {
-            window._hereCircle = L.circle(here, {
-              radius: accuracy,
-              className: 'locate-anim'
-            }).addTo(map);
-          }
+    locateBtn.disabled = true;
+    locateBtn.textContent = 'Locating…';
 
-          // Add/Move a marker for your location
-          if (window._hereMarker) {
-            window._hereMarker.setLatLng(here);
-          } else {
-            window._hereMarker = L.marker(here).addTo(map).bindPopup('You are here');
-          }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        const here = [latitude, longitude];
 
-          map.setView(here, Math.max(map.getZoom(), 13));
-          locateBtn.textContent = '📍 Locate me';
-          locateBtn.disabled = false;
-        },
-        (err) => {
-          console.warn('Geolocation error:', err);
-          alert('Could not get your location.');
-          locateBtn.textContent = '📍 Locate me';
-          locateBtn.disabled = false;
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    });
+        if (window._hereCircle) {
+          window._hereCircle.setLatLng(here).setRadius(accuracy);
+        } else {
+          window._hereCircle = L.circle(here, {
+            radius: accuracy,
+            className: 'locate-anim'
+          }).addTo(map);
+        }
 
-    fetch('https://api.rainviewer.com/public/weather-maps.json')
-    .then(res => res.json())
-    .then(data => {
-        // latest radar frame
-        const path = data.radar.nowcast[0].path;
-        const url = `https://tilecache.rainviewer.com${path}/256/{z}/{x}/{y}/2/1_1.png`;
-        const radarLayer = L.tileLayer(url, { opacity: 0.6, attribution: 'RainViewer' });
-        radarLayer.addTo(map);
-    });
+        if (window._hereMarker) {
+          window._hereMarker.setLatLng(here);
+        } else {
+          window._hereMarker = L.marker(here).addTo(map).bindPopup('You are here');
+        }
 
-  </script>
+        map.setView(here, Math.max(map.getZoom(), 13));
+        locateBtn.textContent = '📍 Locate me';
+        locateBtn.disabled = false;
+
+        checkCircleVisibility(); // initial check
+      },
+      (err) => {
+        console.warn('Geolocation error:', err);
+        alert('Could not get your location.');
+        locateBtn.textContent = '📍 Locate me';
+        locateBtn.disabled = false;
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  });
+
+  // Show/hide circle based on zoom
+  function checkCircleVisibility() {
+    if (!window._hereCircle) return;
+    const minZoom = 5; // hide below this zoom
+    if (map.getZoom() < minZoom) {
+      map.removeLayer(window._hereCircle);
+    } else {
+      if (!map.hasLayer(window._hereCircle)) map.addLayer(window._hereCircle);
+    }
+  }
+  map.on('zoomend', checkCircleVisibility);
+</script>
 </body>
 </html>
