@@ -36,6 +36,18 @@
       font-weight: 600;
     }
     .controls button:active { transform: translateY(1px); }
+
+    /* Animated rotating border effect */
+    @keyframes rotateBorder {
+      0% { stroke-dasharray: 5 10; stroke-dashoffset: 0; }
+      100% { stroke-dasharray: 5 10; stroke-dashoffset: -15; }
+    }
+    .leaflet-interactive.locate-anim {
+      stroke: #007bff;
+      stroke-width: 3;
+      fill: rgba(0,123,255,0.2);
+      animation: rotateBorder 2s linear infinite;
+    }
   </style>
 </head>
 <body>
@@ -59,18 +71,23 @@
       zoomControl: true
     });
 
-    // Add OpenStreetMap tile layer with proper attribution
-    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // Light and Dark basemaps
+    const light = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
 
+    const dark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd',
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
+    });
+
+    // Layer control for light/dark toggle
+    L.control.layers({"Light": light, "Dark": dark}).addTo(map);
+
     // Optional: add a scale control
     L.control.scale().addTo(map);
-
-    // Example: add a starter marker (you can remove this)
-    const marker = L.marker([51.505, -0.09]).addTo(map);
-    marker.bindPopup('<b>Hello!</b><br>This is a Leaflet map using OpenStreetMap tiles.');
 
     // Geolocate button behavior
     const locateBtn = document.getElementById('locateBtn');
@@ -88,11 +105,14 @@
           const { latitude, longitude, accuracy } = pos.coords;
           const here = [latitude, longitude];
 
-          // Add/Move a circle to indicate accuracy
+          // Add/Move a circle to indicate accuracy with animation
           if (window._hereCircle) {
             window._hereCircle.setLatLng(here).setRadius(accuracy);
           } else {
-            window._hereCircle = L.circle(here, { radius: accuracy }).addTo(map);
+            window._hereCircle = L.circle(here, {
+              radius: accuracy,
+              className: 'locate-anim'
+            }).addTo(map);
           }
 
           // Add/Move a marker for your location
