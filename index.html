@@ -135,6 +135,17 @@
         { enableHighAccuracy: true, timeout: 10000 }
       );
     });
+
+    fetch('https://api.rainviewer.com/public/weather-maps.json')
+    .then(res => res.json())
+    .then(data => {
+        // latest radar frame
+        const path = data.radar.nowcast[0].path;
+        const url = `https://tilecache.rainviewer.com${path}/256/{z}/{x}/{y}/2/1_1.png`;
+        const radarLayer = L.tileLayer(url, { opacity: 0.6, attribution: 'RainViewer' });
+        radarLayer.addTo(map);
+    });
+
   </script>
 </body>
 </html>
