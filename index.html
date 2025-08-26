@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenStreetMap • Leaflet Example</title>
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    html, body { height: 100%; margin: 0; }
+    #map { height: 100%; width: 100%; }
+    .controls {
+      position: absolute;
+      z-index: 1000;
+      top: 12px;
+      left: 12px;
+      background: rgba(255,255,255,.9);
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.15);
+      padding: 8px 10px;
+      font: 14px/1.3 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    }
+    .controls button {
+      appearance: none;
+      border: 0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      background: #111;
+      color: #fff;
+      font-weight: 600;
+    }
+    .controls button:active { transform: translateY(1px); }
+  </style>
+</head>
+<body>
+  <div id="map" role="region" aria-label="OpenStreetMap"></div>
+  <div class="controls">
+    <button id="locateBtn" title="Center map on your location">📍 Locate me</button>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin="">
+  </script>
+  <script>
+    // Initialize map
+    const map = L.map('map', {
+      center: [20, 0], // start over the Atlantic to show the world
+      zoom: 2,
+      worldCopyJump: true,
+      zoomControl: true
+    });
+
+    // Add OpenStreetMap tile layer with proper attribution
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // Optional: add a scale control
+    L.control.scale().addTo(map);
+
+    // Example: add a starter marker (you can remove this)
+    const marker = L.marker([51.505, -0.09]).addTo(map);
+    marker.bindPopup('<b>Hello!</b><br>This is a Leaflet map using OpenStreetMap tiles.');
+
+    // Geolocate button behavior
+    const locateBtn = document.getElementById('locateBtn');
+    locateBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        alert('Geolocation is not supported by your browser.');
+        return;
+      }
+
+      locateBtn.disabled = true;
+      locateBtn.textContent = 'Locating…';
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          const here = [latitude, longitude];
+
+          // Add/Move a circle to indicate accuracy
+          if (window._hereCircle) {
+            window._hereCircle.setLatLng(here).setRadius(accuracy);
+          } else {
+            window._hereCircle = L.circle(here, { radius: accuracy }).addTo(map);
+          }
+
+          // Add/Move a marker for your location
+          if (window._hereMarker) {
+            window._hereMarker.setLatLng(here);
+          } else {
+            window._hereMarker = L.marker(here).addTo(map).bindPopup('You are here');
+          }
+
+          map.setView(here, Math.max(map.getZoom(), 13));
+          locateBtn.textContent = '📍 Locate me';
+          locateBtn.disabled = false;
+        },
+        (err) => {
+          console.warn('Geolocation error:', err);
+          alert('Could not get your location.');
+          locateBtn.textContent = '📍 Locate me';
+          locateBtn.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+  </script>
+</body>
+</html>
